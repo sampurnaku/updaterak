@@ -127,6 +127,7 @@ input[type=text],input[type=search]{font:inherit;padding:10px 12px;border-radius
     </div>
   </div>
   <label class="tg"><input type="checkbox" id="kb"> Tampilkan keyboard (untuk ketik manual)</label>
+  <label class="tg"><input type="checkbox" id="cont"> Scan beruntun: kamera karton tetap terbuka sampai tombol Selesai</label>
   <div class="msg" id="msg"></div>
   <div class="cnt" id="cnt"></div>
   <div class="lst" id="lst"></div>
@@ -826,13 +827,14 @@ function onScanRack(raw){
   S.rack=n;draft();renderMove();say('Rak '+n+' dipilih.','ok');return true;
 }
 function onScanCarton(raw){
-  const v=norm(raw);if(!v)return;
-  if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return}
-  if(BINMAP.has(bkey(v))){say(v+' adalah kode bin/rak. Scan di kolom RAK, bukan LIST KARTON.','er');return}
+  const v=norm(raw);if(!v)return false;
+  if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return false}
+  if(BINMAP.has(bkey(v))){say(v+' adalah kode bin/rak. Scan di kolom RAK, bukan LIST KARTON.','er');return false}
   const p=POS.get(v),idx=S.items.findIndex(i=>i.c===v);
   if(idx>=0)S.items.splice(idx,1); // di-scan ulang: scan yang terakhir yang dipakai (satu karton hanya satu baris)
   S.items.push({c:v,from:p?p.rack:''});draft();renderMove();
   say(idx>=0?v+' di-scan ulang, dipakai scan terakhir.':p&&S.rack&&p.rack===S.rack?v+' sudah tercatat di rak ini, dicatat ulang.':p?v+' (dari rak '+p.rack+')':v+' ditambahkan','ok');
+  return true;
 }
 $('#scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';onScanCarton(v);e.target.focus()}});
 $('#rscan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const ok=onScanRack(e.target.value);if(ok)$('#scan').focus();else{e.target.value=S.rack;e.target.select()}}});
@@ -894,7 +896,7 @@ $('#tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;
   if(b.dataset.t==='riwayat')showRiwayat();else focusNext()};
 
 // ---------- scan pakai kamera ----------
-let camTarget='carton',camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null;
+let CONT=ls.get('rak_cont')==='1',camTarget='carton',camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null;
 const NATIVE='BarcodeDetector' in window;
 function loadZX(){return new Promise((ok,er)=>{if(window.ZXing)return ok();const t=document.createElement('script');t.src='zxing.min.js';t.onload=ok;t.onerror=()=>er(new Error('pustaka scan belum termuat, buka aplikasi sekali dengan internet'));document.head.appendChild(t)})}
 async function detectOnce(){
@@ -921,12 +923,14 @@ async function camOpen(target){
       const u=norm(v);
       if(v===camLast&&t-camAt<2000)return;
       if(camTarget==='rack'){camLast=v;camAt=t;if(onScanRack(v))camClose();else $('#camr').textContent=$('#msg').textContent;return}
-      if(S.items.length&&S.items[S.items.length-1].c===u)return; // kamera masih mengarah ke karton yang sama
-      camLast=v;camAt=t;onScanCarton(v);$('#camr').textContent=$('#msg').textContent;
+      if(CONT&&S.items.length&&S.items[S.items.length-1].c===u)return; // mode beruntun: kamera masih mengarah ke karton yang sama
+      camLast=v;camAt=t;const added=onScanCarton(v);$('#camr').textContent=$('#msg').textContent;
+      if(added&&!CONT)camClose(); // sekali scan: karton masuk daftar, kamera menutup sendiri (seperti scan rak)
     }catch(e){}finally{camBusy=false}},NATIVE?250:180);
   }catch(e){say('Kamera tidak bisa dibuka: '+e.message,'er')}
 }
 function camClose(){clearInterval(camT);if(camS)camS.getTracks().forEach(t=>t.stop());camS=null;$('#cam').classList.remove('on');renderMove();focusNext()}
+$('#cont').checked=CONT;$('#cont').onchange=e=>{CONT=e.target.checked;ls.set('rak_cont',CONT?'1':'0')};
 $('#camk').onclick=()=>camOpen('carton');$('#camrk').onclick=()=>camOpen('rack');$('#camx').onclick=camClose;
 
 // ---------- Penulis xlsx sederhana (tanpa library, bisa offline) ----------
@@ -1080,7 +1084,7 @@ $('#fb').onchange=async e=>{
 };
 
 // ---------- mulai ----------
-const VERSI_APP='19 Des 2026 (unduh barcode bin)';$('#ver').textContent='Versi '+VERSI_APP;
+const VERSI_APP='19 Des 2026 (kamera karton sekali scan)';$('#ver').textContent='Versi '+VERSI_APP;
 $('#rl').onclick=()=>location.reload();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='update')$('#upd').classList.remove('hid')})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
