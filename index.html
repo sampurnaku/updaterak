@@ -798,7 +798,7 @@ function renderMove(){
   $('#by').value=S.by;
 }
 function onScan(raw){
-  const v=String(raw||'').replace(/\s+/g,' ').trim().toUpperCase();if(!v)return;
+  const v=String(raw||'').replace(/\s+/g,' ').trim().replace(/^\*+|\*+$/g,'').trim().toUpperCase();if(!v)return; // tanda * awal/akhir Code 39 dibuang
   if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return}
   if(!S.rack){const n=BINMAP.get(bkey(v));if(!n){say('Bin "'+v+'" tidak ada di master bin. Scan ulang barcode rak yang benar.','er');return}
     S.rack=n;draft();renderMove();say('Rak '+n+' dipilih. Sekarang scan karton.','ok');return}
@@ -889,7 +889,7 @@ async function camOpen(){
     $('#vid').srcObject=camS;await $('#vid').play();$('#cam').classList.add('on');$('#camr').textContent='Arahkan ke barcode...';
     camT=setInterval(async()=>{if(camBusy)return;camBusy=true;try{
       const v=await detectOnce(),t=Date.now();if(!v)return;
-      const u=v.replace(/\s+/g,' ').trim().toUpperCase();
+      const u=v.replace(/\s+/g,' ').trim().replace(/^\*+|\*+$/g,'').trim().toUpperCase();
       if(u===S.rack||(S.items.length&&S.items[S.items.length-1].c===u))return; // kamera masih mengarah ke barcode yang sama
       if(v===camLast&&t-camAt<2000)return;camLast=v;camAt=t;onScan(v);$('#camr').textContent=$('#msg').textContent;
     }catch(e){}finally{camBusy=false}},NATIVE?250:180);
@@ -1007,7 +1007,7 @@ $('#fb').onchange=async e=>{
 };
 
 // ---------- mulai ----------
-const VERSI_APP='19 Des 2026 (master bin)';$('#ver').textContent='Versi '+VERSI_APP;
+const VERSI_APP='19 Des 2026 (master bin, Code 39)';$('#ver').textContent='Versi '+VERSI_APP;
 $('#rl').onclick=()=>location.reload();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='update')$('#upd').classList.remove('hid')})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
