@@ -76,7 +76,13 @@ th{background:#1d2348}
 .clk:hover td{background:rgba(255,255,255,.06)}
 
 /* ===== khusus aplikasi rak ===== */
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.col .h{font-weight:700;letter-spacing:.6px;margin-bottom:6px}
+.col input{font-size:16px!important;padding:12px 10px!important}
+.col button{margin-top:8px;width:100%}
+#rscan.ok{border-color:var(--g1);color:var(--g1);font-weight:700}
+.bar.ctr{justify-content:center}.big{min-width:150px;padding:14px 28px;font-size:16px}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
 .tabs button{padding:12px 6px}
 .tabs button.a{border-color:var(--g1);color:var(--g1);box-shadow:0 0 0 1px var(--g1)}
 .fld{display:block;margin:0 0 10px}.fld>span{display:block;color:var(--mu);font-size:12px;margin-bottom:4px}
@@ -102,32 +108,44 @@ input[type=text],input[type=search]{font:inherit;padding:10px 12px;border-radius
 <a class="home" href="/menuGit/" aria-label="Kembali ke Menu Utama"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Menu Utama</a>
 <div id="upd" class="card hid" style="border-color:var(--pr)">Versi baru aplikasi tersedia. <button class="p" id="rl">Muat ulang</button></div>
 <h1><i class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v5H4zM4 11h16v5H4zM6 18v2M18 18v2"/></svg></i><span class="ttl">Update Rak Packing</span></h1>
-<p class="sub">Scan rak &rarr; scan karton &rarr; simpan. Tercatat siapa yang memindahkan.</p>
+<p class="sub">Scan list karton dan rak, lalu Save. Tercatat siapa yang memindahkan.</p>
 
-<div class="tabs" id="tabs"><button data-t="pindah" class="a">Pindah</button><button data-t="posisi">Posisi</button><button data-t="riwayat">Riwayat</button></div>
+<div class="tabs" id="tabs"><button data-t="pindah" class="a">UPDATE</button><button data-t="riwayat">RIWAYAT</button></div>
 
 <section id="t-pindah" class="card">
   <label class="fld"><span>Nama pemindah</span><input type="text" id="by" placeholder="mis. Budi" autocomplete="off"></label>
-  <div class="rk" id="rk"></div>
-  <label class="fld"><span id="scanLbl">Scan barcode</span><input type="text" id="scan" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="none" placeholder="Scan di sini..."></label>
-  <div class="bar"><button id="camb">Scan pakai kamera</button><button class="p" id="save" disabled>Simpan</button><button id="rst">Kosongkan</button></div>
+  <div class="cols">
+    <div class="col">
+      <div class="h">LIST KARTON</div>
+      <input type="text" id="scan" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="none" placeholder="Scan karton">
+      <button id="camk">SCAN</button>
+    </div>
+    <div class="col">
+      <div class="h">RAK</div>
+      <input type="text" id="rscan" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="none" placeholder="Scan rak">
+      <button id="camrk">SCAN</button>
+    </div>
+  </div>
   <label class="tg"><input type="checkbox" id="kb"> Tampilkan keyboard (untuk ketik manual)</label>
   <div class="msg" id="msg"></div>
   <div class="cnt" id="cnt"></div>
   <div class="lst" id="lst"></div>
-</section>
-
-<section id="t-posisi" class="card hid">
-  <div class="bar"><input type="search" id="q1" placeholder="Cari karton atau rak..."></div>
-  <div class="sub" id="ps"></div>
-  <div class="tw"><table><thead id="ph"></thead><tbody id="pb"></tbody></table></div>
+  <div class="bar ctr"><button class="p big" id="save" disabled>SAVE</button><button id="rst">Kosongkan</button></div>
 </section>
 
 <section id="t-riwayat" class="card hid">
+  <div class="bar"><select id="vw"><option value="h">Riwayat pemindahan</option><option value="p">Posisi karton / isi rak</option></select></div>
+  <div id="vh">
   <div class="bar"><input type="search" id="q2" placeholder="Cari karton, rak, atau nama..."></div>
   <div class="sub" id="rs"></div>
   <div class="tw"><table><thead><tr><th>Waktu</th><th>Karton</th><th>Dari rak</th><th>Ke rak</th><th>Pemindah</th></tr></thead><tbody id="rb"></tbody></table></div>
   <div class="bar"><button id="more" class="hid">Tampilkan lebih banyak</button><button id="undo">Batalkan simpanan terakhir</button></div>
+</div>
+  <div id="vp" class="hid">
+  <div class="bar"><input type="search" id="q1" placeholder="Cari karton atau rak..."></div>
+  <div class="sub" id="ps"></div>
+  <div class="tw"><table><thead id="ph"></thead><tbody id="pb"></tbody></table></div>
+</div>
 </section>
 
 <details class="card" id="binc">
@@ -786,44 +804,50 @@ function beep(ok){
 }
 function say(t,k){const m=$('#msg');m.textContent=t;m.className='msg '+(k||'');if(k)beep(k==='ok')}
 
-// ---------- tab Pindah ----------
+// ---------- tab Update ----------
+const norm=raw=>String(raw||'').replace(/\s+/g,' ').trim().replace(/^\*+|\*+$/g,'').trim().toUpperCase(); // tanda * awal/akhir Code 39 dibuang
+const canSave=()=>!!(S.by.trim()&&S.rack&&S.items.length);
 function renderMove(){
-  $('#rk').className='rk'+(S.rack?' on':'');
-  $('#rk').innerHTML=S.rack?`<div><div class="sub" style="margin:0">Rak tujuan</div><b>${esc(S.rack)}</b></div><span class="sp"></span><button id="chg">Ganti rak</button>`:`<div><b>Belum ada rak</b><div class="sub" style="margin:0">Scan barcode rak dulu</div></div>`;
-  $('#scanLbl').textContent=S.rack?'Scan barcode KARTON':'Scan barcode RAK';
-  $('#cnt').textContent=S.items.length?nf(S.items.length)+' karton akan dipindah ke rak '+S.rack:'';
+  const r=$('#rscan');r.value=S.rack;r.classList.toggle('ok',!!S.rack);
+  $('#cnt').textContent=S.items.length?nf(S.items.length)+' karton'+(S.rack?' akan dipindah ke rak '+S.rack:' (rak belum dipilih)'):'';
   $('#lst').innerHTML=S.items.slice().reverse().map((it,i)=>`<div><span class="c">${esc(it.c)}${it.from?`<br><small>dari rak ${esc(it.from)}</small>`:`<br><small>belum tercatat di rak mana pun</small>`}</span><button data-i="${S.items.length-1-i}">Hapus</button></div>`).join('');
   $('#lst').classList.toggle('hid',!S.items.length);
-  $('#save').disabled=!(S.by.trim()&&S.rack&&S.items.length);
+  $('#save').disabled=!canSave();
   $('#by').value=S.by;
 }
-function onScan(raw){
-  const v=String(raw||'').replace(/\s+/g,' ').trim().replace(/^\*+|\*+$/g,'').trim().toUpperCase();if(!v)return; // tanda * awal/akhir Code 39 dibuang
+const focusNext=()=>(S.rack?$('#scan'):$('#rscan')).focus();
+function onScanRack(raw){
+  const v=norm(raw);if(!v)return false;
+  if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return false}
+  const n=BINMAP.get(bkey(v));
+  if(!n){say('Bin "'+v+'" tidak ada di master bin. Scan ulang barcode rak yang benar.','er');return false}
+  S.rack=n;draft();renderMove();say('Rak '+n+' dipilih.','ok');return true;
+}
+function onScanCarton(raw){
+  const v=norm(raw);if(!v)return;
   if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return}
-  if(!S.rack){const n=BINMAP.get(bkey(v));if(!n){say('Bin "'+v+'" tidak ada di master bin. Scan ulang barcode rak yang benar.','er');return}
-    S.rack=n;draft();renderMove();say('Rak '+n+' dipilih. Sekarang scan karton.','ok');return}
-  if(bkey(v)===bkey(S.rack)){say('Itu barcode rak yang sedang dipilih, bukan karton.','wr');return}
-  if(BINMAP.has(bkey(v))){say(v+' adalah kode bin/rak. Tekan "Ganti rak" kalau mau pindah rak.','er');return}
+  if(BINMAP.has(bkey(v))){say(v+' adalah kode bin/rak. Scan di kolom RAK, bukan LIST KARTON.','er');return}
   const p=POS.get(v),idx=S.items.findIndex(i=>i.c===v);
   if(idx>=0)S.items.splice(idx,1); // di-scan ulang: scan yang terakhir yang dipakai (satu karton hanya satu baris)
   S.items.push({c:v,from:p?p.rack:''});draft();renderMove();
-  say(idx>=0?v+' di-scan ulang, dipakai scan terakhir.':p&&p.rack===S.rack?v+' sudah tercatat di rak ini, dicatat ulang.':p?v+' (dari rak '+p.rack+')':v+' ditambahkan','ok');
+  say(idx>=0?v+' di-scan ulang, dipakai scan terakhir.':p&&S.rack&&p.rack===S.rack?v+' sudah tercatat di rak ini, dicatat ulang.':p?v+' (dari rak '+p.rack+')':v+' ditambahkan','ok');
 }
-$('#scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';onScan(v);e.target.focus()}});
-$('#by').oninput=e=>{S.by=e.target.value;ls.set('rak_by',S.by);$('#save').disabled=!(S.by.trim()&&S.rack&&S.items.length)};
-$('#rk').onclick=e=>{if(e.target.id==='chg'){if(S.items.length&&!confirm('Ganti rak? Daftar karton yang belum disimpan akan dikosongkan.'))return;S.rack='';S.items=[];draft();renderMove();say('');$('#scan').focus()}};
-$('#lst').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;S.items.splice(+b.dataset.i,1);draft();renderMove();$('#scan').focus()};
-$('#rst').onclick=()=>{if((S.rack||S.items.length)&&!confirm('Kosongkan rak dan daftar karton yang belum disimpan?'))return;S.rack='';S.items=[];draft();renderMove();say('');$('#scan').focus()};
-$('#kb').onchange=e=>{$('#scan').inputMode=e.target.checked?'text':'none';$('#scan').blur();$('#scan').focus()};
+$('#scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=e.target.value;e.target.value='';onScanCarton(v);e.target.focus()}});
+$('#rscan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const ok=onScanRack(e.target.value);if(ok)$('#scan').focus();else{e.target.value=S.rack;e.target.select()}}});
+$('#rscan').addEventListener('focus',e=>e.target.select());
+$('#by').oninput=e=>{S.by=e.target.value;ls.set('rak_by',S.by);$('#save').disabled=!canSave()};
+$('#lst').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;S.items.splice(+b.dataset.i,1);draft();renderMove();focusNext()};
+$('#rst').onclick=()=>{if((S.rack||S.items.length)&&!confirm('Kosongkan rak dan daftar karton yang belum disimpan?'))return;S.rack='';S.items=[];draft();renderMove();say('');$('#rscan').focus()};
+$('#kb').onchange=e=>{for(const id of['#scan','#rscan'])$(id).inputMode=e.target.checked?'text':'none';document.activeElement&&document.activeElement.blur();focusNext()};
 $('#save').onclick=async()=>{
-  if(!(S.by.trim()&&S.rack&&S.items.length))return;
+  if(!canSave())return;
   const ts=Date.now(),b=ts+'-'+Math.random().toString(36).slice(2,6),by=S.by.trim();
   const recs=S.items.map((it,i)=>({id:b+'-'+i,b,ts,rack:S.rack,carton:it.c,from:it.from,by}));
   try{
     const next=LOG.concat(recs);await kvSet('log',next);
     LOG=next;rebuild();bkDirty();
     const n=recs.length,rk=S.rack;S.rack='';S.items=[];draft();renderMove();
-    say('Tersimpan: '+nf(n)+' karton dipindah ke rak '+rk+' oleh '+by+'.','ok');$('#scan').focus();
+    say('Tersimpan: '+nf(n)+' karton dipindah ke rak '+rk+' oleh '+by+'.','ok');$('#rscan').focus();
   }catch(e){say('GAGAL menyimpan: '+e.message+'. Data belum tersimpan, jangan tutup halaman.','er')}
 };
 
@@ -860,13 +884,15 @@ $('#undo').onclick=async()=>{
   if(!confirm('Batalkan simpanan terakhir?\n'+nf(n.length)+' karton ke rak '+last.rack+' oleh '+last.by+' ('+fmt(last.ts)+').\nPosisi karton kembali ke rak sebelumnya.'))return;
   try{const next=LOG.filter(r=>r.b!==last.b);await kvSet('log',next);LOG=next;rebuild();bkDirty();renderHist();renderPos();st('Simpanan terakhir dibatalkan ('+nf(n.length)+' karton).')}catch(e){st('Gagal membatalkan: '+e.message)}
 };
+function showRiwayat(){const p=$('#vw').value==='p';$('#vp').classList.toggle('hid',!p);$('#vh').classList.toggle('hid',p);if(p)renderPos();else{rlim=200;renderHist()}}
+$('#vw').onchange=showRiwayat;
 $('#tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('a',x===b));
-  for(const t of['pindah','posisi','riwayat'])$('#t-'+t).classList.toggle('hid',t!==b.dataset.t);
-  if(b.dataset.t==='posisi')renderPos();if(b.dataset.t==='riwayat'){rlim=200;renderHist()}if(b.dataset.t==='pindah')$('#scan').focus()};
+  for(const t of['pindah','riwayat'])$('#t-'+t).classList.toggle('hid',t!==b.dataset.t);
+  if(b.dataset.t==='riwayat')showRiwayat();else focusNext()};
 
 // ---------- scan pakai kamera ----------
-let camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null;
+let camTarget='carton',camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null;
 const NATIVE='BarcodeDetector' in window;
 function loadZX(){return new Promise((ok,er)=>{if(window.ZXing)return ok();const t=document.createElement('script');t.src='zxing.min.js';t.onload=ok;t.onerror=()=>er(new Error('pustaka scan belum termuat, buka aplikasi sekali dengan internet'));document.head.appendChild(t)})}
 async function detectOnce(){
@@ -877,7 +903,8 @@ async function detectOnce(){
   cvs.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,cvs.width,cvs.height);
   try{return zxR.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cvs)))).getText()}catch(e){return ''}
 }
-async function camOpen(){
+async function camOpen(target){
+  camTarget=target||'carton';
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Kamera butuh alamat https. Buka aplikasi lewat alamat https://...','er');return}
     if(NATIVE)camDet=camDet||new BarcodeDetector();
@@ -889,14 +916,16 @@ async function camOpen(){
     $('#vid').srcObject=camS;await $('#vid').play();$('#cam').classList.add('on');$('#camr').textContent='Arahkan ke barcode...';
     camT=setInterval(async()=>{if(camBusy)return;camBusy=true;try{
       const v=await detectOnce(),t=Date.now();if(!v)return;
-      const u=v.replace(/\s+/g,' ').trim().replace(/^\*+|\*+$/g,'').trim().toUpperCase();
-      if(u===S.rack||(S.items.length&&S.items[S.items.length-1].c===u))return; // kamera masih mengarah ke barcode yang sama
-      if(v===camLast&&t-camAt<2000)return;camLast=v;camAt=t;onScan(v);$('#camr').textContent=$('#msg').textContent;
+      const u=norm(v);
+      if(v===camLast&&t-camAt<2000)return;
+      if(camTarget==='rack'){camLast=v;camAt=t;if(onScanRack(v))camClose();else $('#camr').textContent=$('#msg').textContent;return}
+      if(S.items.length&&S.items[S.items.length-1].c===u)return; // kamera masih mengarah ke karton yang sama
+      camLast=v;camAt=t;onScanCarton(v);$('#camr').textContent=$('#msg').textContent;
     }catch(e){}finally{camBusy=false}},NATIVE?250:180);
   }catch(e){say('Kamera tidak bisa dibuka: '+e.message,'er')}
 }
-function camClose(){clearInterval(camT);if(camS)camS.getTracks().forEach(t=>t.stop());camS=null;$('#cam').classList.remove('on');renderMove();$('#scan').focus()}
-$('#camb').onclick=camOpen;$('#camx').onclick=camClose;
+function camClose(){clearInterval(camT);if(camS)camS.getTracks().forEach(t=>t.stop());camS=null;$('#cam').classList.remove('on');renderMove();focusNext()}
+$('#camk').onclick=()=>camOpen('carton');$('#camrk').onclick=()=>camOpen('rack');$('#camx').onclick=camClose;
 
 // ---------- Penulis xlsx sederhana (tanpa library, bisa offline) ----------
 function crcUpdate(r,b){let t=crcUpdate.t;if(!t){t=crcUpdate.t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}for(let i=0;i<b.length;i++)r=t[(r^b[i])&255]^(r>>>8);return r}
@@ -1007,7 +1036,7 @@ $('#fb').onchange=async e=>{
 };
 
 // ---------- mulai ----------
-const VERSI_APP='19 Des 2026 (master bin, Code 39)';$('#ver').textContent='Versi '+VERSI_APP;
+const VERSI_APP='19 Des 2026 (tampilan 2 kolom)';$('#ver').textContent='Versi '+VERSI_APP;
 $('#rl').onclick=()=>location.reload();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='update')$('#upd').classList.remove('hid')})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -1016,7 +1045,7 @@ addEventListener('unhandledrejection',e=>st('Gagal: '+((e.reason&&e.reason.messa
   const d=await kvGet('log');if(Array.isArray(d))LOG=d;rebuild();
   let b=await kvGet('bins');
   if(!b||!Array.isArray(b.list)||!b.list.length){try{await kvSet('bins',{list:parseBins(DEF_BINS),date:fmt(Date.now())})}catch(e){}b={list:parseBins(DEF_BINS)}}
-  setBins(b.list);renderMove();bkShow();$('#scan').focus();
+  setBins(b.list);renderMove();bkShow();focusNext();
 })();
 </script>
 <script>for(let i=0;i<24;i++){const t=document.createElement('i');t.className='star';t.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;animation-delay:'+(Math.random()*4).toFixed(2)+'s;animation-duration:'+(3+Math.random()*3).toFixed(2)+'s';document.querySelector('.bg').appendChild(t)}</script>
