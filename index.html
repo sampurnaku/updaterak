@@ -896,14 +896,15 @@ $('#tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;
   if(b.dataset.t==='riwayat')showRiwayat();else focusNext()};
 
 // ---------- scan pakai kamera ----------
-let CONT=ls.get('rak_cont')==='1',camTarget='carton',camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null;
+let CONT=ls.get('rak_cont')==='1',camTarget='carton',camS=null,camT=null,camLast='',camAt=0,camDet=null,camBusy=false,zxR=null,cvs=null,camCand='',camN=0;
+const NEED=2; // bacaan harus SAMA berturut-turut sebanyak ini sebelum diterima (cegah salah baca sesaat)
 const NATIVE='BarcodeDetector' in window;
 function loadZX(){return new Promise((ok,er)=>{if(window.ZXing)return ok();const t=document.createElement('script');t.src='zxing.min.js';t.onload=ok;t.onerror=()=>er(new Error('pustaka scan belum termuat, buka aplikasi sekali dengan internet'));document.head.appendChild(t)})}
 async function detectOnce(){
   const v=$('#vid');
   if(NATIVE){const r=await camDet.detect(v);return r.length?r[0].rawValue:''}
   const w=v.videoWidth,h=v.videoHeight;if(!w)return '';
-  const k=Math.min(1,1000/w);cvs.width=Math.round(w*k);cvs.height=Math.round(h*k);
+  const k=Math.min(1,1600/w);cvs.width=Math.round(w*k);cvs.height=Math.round(h*k);
   cvs.getContext('2d',{willReadFrequently:true}).drawImage(v,0,0,cvs.width,cvs.height);
   try{return zxR.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cvs)))).getText()}catch(e){return ''}
 }
@@ -911,16 +912,23 @@ async function camOpen(target){
   camTarget=target||'carton';
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Kamera butuh alamat https. Buka aplikasi lewat alamat https://...','er');return}
-    if(NATIVE)camDet=camDet||new BarcodeDetector();
-    else{await loadZX();cvs=cvs||document.createElement('canvas');const H=new Map();
+    if(NATIVE&&!camDet){let f=['code_128','code_39','code_93','ean_13','ean_8','upc_a','itf','codabar','qr_code','data_matrix'];
+      try{const sup=await BarcodeDetector.getSupportedFormats();f=f.filter(x=>sup.includes(x))}catch(e){}
+      camDet=f.length?new BarcodeDetector({formats:f}):new BarcodeDetector()}
+    if(!NATIVE){await loadZX();cvs=cvs||document.createElement('canvas');const H=new Map();
       H.set(ZXing.DecodeHintType.TRY_HARDER,true);
       const F=ZXing.BarcodeFormat;H.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[F.CODE_128,F.CODE_39,F.CODE_93,F.EAN_13,F.EAN_8,F.UPC_A,F.ITF,F.CODABAR,F.QR_CODE,F.DATA_MATRIX]);
       zxR=new ZXing.MultiFormatReader();zxR.setHints(H)}
-    camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    camCand='';camN=0;
+    camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    try{const tr=camS.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};if(cp.focusMode&&cp.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
     $('#vid').srcObject=camS;await $('#vid').play();$('#cam').classList.add('on');$('#camr').textContent='Arahkan ke barcode...';
     camT=setInterval(async()=>{if(camBusy)return;camBusy=true;try{
       const v=await detectOnce(),t=Date.now();if(!v)return;
       const u=norm(v);
+      if(u!==camCand){camCand=u;camN=1;$('#camr').textContent='Membaca: '+u+' (tahan sebentar...)';return}
+      if(++camN<NEED)return;
+      camCand='';camN=0;
       if(v===camLast&&t-camAt<2000)return;
       if(camTarget==='rack'){camLast=v;camAt=t;if(onScanRack(v))camClose();else $('#camr').textContent=$('#msg').textContent;return}
       if(CONT&&S.items.length&&S.items[S.items.length-1].c===u)return; // mode beruntun: kamera masih mengarah ke karton yang sama
