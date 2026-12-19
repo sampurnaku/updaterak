@@ -152,6 +152,8 @@ input[type=text],input[type=search]{font:inherit;padding:10px 12px;border-radius
   <summary><b>Master bin</b><span class="sub" id="binsum"></span></summary>
   <textarea id="bint" rows="6" placeholder="Tempel daftar bin, satu bin per baris"></textarea>
   <div class="bar"><button id="binadd">Tambahkan ke master</button><button id="binrep">Ganti seluruh master</button><button id="binshow">Tampilkan daftar sekarang</button></div>
+  <div class="bar"><button class="p" id="binpdf">Unduh barcode bin (PDF)</button></div>
+  <div class="sub">Kotak di atas kosong = barcode semua bin di master. Kalau kotak diisi, hanya bin yang diketik di kotak yang dicetak (berguna untuk label pengganti).</div>
   <div class="sub" id="binmsg"></div>
 </details>
 
@@ -987,6 +989,48 @@ $('#binrep').onclick=async()=>{
 };
 $('#binshow').onclick=()=>{$('#bint').value=BINS.join('\n');$('#binmsg').textContent='Daftar sekarang ditampilkan. Edit lalu tekan "Ganti seluruh master", atau kosongkan dan tempel bin baru lalu "Tambahkan".'};
 
+// ---------- Barcode bin (PDF, Code 39, 95x65 mm, 1 bin per halaman) ----------
+const C39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn','F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn','P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn','Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','*':'nwnnwnwnn',
+'$':'nwnwnwnnn','/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn'};
+const HBW={' ':278,'-':333,'.':278,'I':278,'J':556,'A':722,'B':722,'C':722,'D':722,'E':667,'F':611,'G':778,'H':722,'K':722,'L':611,'M':833,'N':722,'O':778,'P':667,'Q':778,'R':722,'S':667,'T':611,'U':722,'V':667,'W':944,'X':667,'Y':667,'Z':611};
+for(const d of '0123456789')HBW[d]=556;
+const tw=t=>[...t].reduce((a,c)=>a+(HBW[c]||600),0)/1000; // lebar teks Helvetica-Bold per 1 pt
+function makeBinPdf(list){
+  const PW=269.29,PH=184.25,R=3,ok=[],skip=[];
+  for(const b of list){if(b&&[...b].every(c=>C39[c]&&c!=='*'))ok.push(b);else skip.push(b)}
+  const f=n=>n.toFixed(2),pages=[];
+  for(const code of ok){
+    const str='*'+code+'*',mods=str.length*(6+3*R)+(str.length-1),m=Math.min(2.3,236/mods);
+    let x=(PW-mods*m)/2,top=PH-34,bh=74,o='0 0 0 rg\n';
+    for(const ch of str){[...C39[ch]].forEach((e,i)=>{const w=(e==='w'?R:1)*m;if(i%2===0)o+=f(x)+' '+f(top-bh)+' '+f(w)+' '+f(bh)+' re f\n';x+=w});x+=m}
+    const fs=Math.min(46,236/tw(code));
+    o+='BT /F1 '+f(fs)+' Tf '+f((PW-tw(code)*fs)/2)+' '+f(top-bh-fs-10)+' Td ('+code.replace(/[\\()]/g,'\\$&')+') Tj ET\n';
+    pages.push(o);
+  }
+  const n=pages.length,objs=[];
+  objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2]='<< /Type /Pages /Count '+n+' /Kids ['+pages.map((_,i)=>(4+i*2)+' 0 R').join(' ')+'] >>';
+  objs[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  pages.forEach((c,i)=>{objs[4+i*2]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /Font << /F1 3 0 R >> >> /Contents '+(5+i*2)+' 0 R >>';objs[5+i*2]='<< /Length '+c.length+' >>\nstream\n'+c+'endstream'});
+  let out='%PDF-1.4\n';const off=[];
+  for(let i=1;i<objs.length;i++){off[i]=out.length;out+=i+' 0 obj\n'+objs[i]+'\nendobj\n'}
+  const xr=out.length;out+='xref\n0 '+objs.length+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+  return{blob:new Blob([out],{type:'application/pdf'}),n,skip};
+}
+$('#binpdf').onclick=async()=>{
+  try{
+    const sel=parseBins($('#bint').value),list=sel.length?sel:BINS;
+    if(!list.length){$('#binmsg').textContent='Belum ada bin.';return}
+    $('#binmsg').textContent='Menyusun PDF...';await tick();
+    const r=makeBinPdf(list);if(!r.n){$('#binmsg').textContent='Tidak ada bin yang bisa dibuat barcode.';return}
+    save(r.blob,'Barcode_Bin_Rak_'+nowTs().fn+'.pdf');
+    $('#binmsg').textContent='PDF diunduh: '+nf(r.n)+' halaman (1 bin per halaman, ukuran 95x65 mm, cetak ukuran asli).'+(r.skip.length?' Dilewati karena ada karakter yang tidak didukung Code 39: '+r.skip.slice(0,5).join(', ')+(r.skip.length>5?'...':''):'');
+  }catch(e){$('#binmsg').textContent='Gagal membuat PDF: '+e.message}
+};
+
 // ---------- Excel ----------
 $('#xls').onclick=async()=>{
   try{
@@ -1036,7 +1080,7 @@ $('#fb').onchange=async e=>{
 };
 
 // ---------- mulai ----------
-const VERSI_APP='19 Des 2026 (tampilan 2 kolom)';$('#ver').textContent='Versi '+VERSI_APP;
+const VERSI_APP='19 Des 2026 (unduh barcode bin)';$('#ver').textContent='Versi '+VERSI_APP;
 $('#rl').onclick=()=>location.reload();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='update')$('#upd').classList.remove('hid')})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
