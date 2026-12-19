@@ -130,6 +130,13 @@ input[type=text],input[type=search]{font:inherit;padding:10px 12px;border-radius
   <div class="bar"><button id="more" class="hid">Tampilkan lebih banyak</button><button id="undo">Batalkan simpanan terakhir</button></div>
 </section>
 
+<details class="card" id="binc">
+  <summary><b>Master bin</b><span class="sub" id="binsum"></span></summary>
+  <textarea id="bint" rows="6" placeholder="Tempel daftar bin, satu bin per baris"></textarea>
+  <div class="bar"><button id="binadd">Tambahkan ke master</button><button id="binrep">Ganti seluruh master</button><button id="binshow">Tampilkan daftar sekarang</button></div>
+  <div class="sub" id="binmsg"></div>
+</details>
+
 <div class="card">
   <div class="bar"><button id="xls">Unduh Excel</button><button id="bkd">Unduh cadangan</button><button id="bkr">Pulihkan dari cadangan</button></div>
   <div class="sub" id="bkinfo"></div>
@@ -156,6 +163,607 @@ const idb=()=>new Promise((ok,er)=>{const q=indexedDB.open('rakgudang',1);q.onup
 const kvGet=async k=>{try{const d=await idb();return await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}};
 const kvSet=async(k,v)=>{const d=await idb();await new Promise((ok,er)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>er(t.error);t.onabort=()=>er(t.error)})};
 
+// ---------- master bin ----------
+const DEF_BINS=`L KIRIM
+LDEPAN
+LDPL
+LGDB1
+LGREY
+RLA10
+RLA11
+RLA12
+RLA13
+RLA14
+RLA15
+RLA16
+RLB10
+RLB11
+RLB12
+RLB14
+RLB15
+RLB16
+RLD10
+RLD11
+RLD12
+RLD13
+RRA10A
+RRA10B
+RRA10C
+RRA10D
+RRA11A
+RRA11B
+RRA11C
+RRA11D
+RRA12A
+RRA12B
+RRA12C
+RRA12D
+RRA13A
+RRA13B
+RRA13C
+RRA13D
+RRA14A
+RRA14B
+RRA14C
+RRA14D
+RRA15A
+RRA15B
+RRA15C
+RRA15D
+RRA16A
+RRA16B
+RRA16C
+RRA16D
+RRA17A
+RRA17B
+RRA17C
+RRA17D
+RRA18A
+RRA18B
+RRA18C
+RRA18D
+RRA19A
+RRA19B
+RRA19C
+RRA19D
+RRA1A
+RRA1B
+RRA1C
+RRA1D
+RRA20A
+RRA20B
+RRA20C
+RRA20D
+RRA21A
+RRA21B
+RRA21C
+RRA21D
+RRA22A
+RRA22B
+RRA22C
+RRA22D
+RRA23A
+RRA23B
+RRA23C
+RRA23D
+RRA24C
+RRA24D
+RRA25C
+RRA25D
+RRA26A
+RRA26B
+RRA26C
+RRA26D
+RRA27A
+RRA27B
+RRA27C
+RRA27D
+RRA28A
+RRA28B
+RRA28C
+RRA28D
+RRA29A
+RRA29B
+RRA29C
+RRA29D
+RRA2A
+RRA2B
+RRA2C
+RRA2D
+RRA30A
+RRA30B
+RRA30C
+RRA30D
+RRA31A
+RRA31B
+RRA31C
+RRA31D
+RRA32A
+RRA32B
+RRA32C
+RRA32D
+RRA3A
+RRA3B
+RRA3C
+RRA3D
+RRA4A
+RRA4B
+RRA4C
+RRA4D
+RRA5A
+RRA5B
+RRA5C
+RRA5D
+RRA6A
+RRA6B
+RRA6C
+RRA6D
+RRA7A
+RRA7B
+RRA7C
+RRA7D
+RRA8C
+RRA8D
+RRA9C
+RRA9D
+RRB10A
+RRB10B
+RRB10C
+RRB10D
+RRB11A
+RRB11B
+RRB11C
+RRB11D
+RRB12A
+RRB12B
+RRB12C
+RRB12D
+RRB13A
+RRB13B
+RRB13C
+RRB13D
+RRB14A
+RRB14B
+RRB14C
+RRB14D
+RRB15A
+RRB15B
+RRB15C
+RRB15D
+RRB16A
+RRB16B
+RRB16C
+RRB16D
+RRB17A
+RRB17B
+RRB17C
+RRB17D
+RRB18A
+RRB18B
+RRB18C
+RRB18D
+RRB19A
+RRB19B
+RRB19C
+RRB19D
+RRB1A
+RRB1B
+RRB1C
+RRB1D
+RRB20A
+RRB20B
+RRB20C
+RRB20D
+RRB21A
+RRB21B
+RRB21C
+RRB21D
+RRB22A
+RRB22B
+RRB22C
+RRB22D
+RRB23A
+RRB23B
+RRB23C
+RRB23D
+RRB24C
+RRB24D
+RRB25C
+RRB25D
+RRB26A
+RRB26B
+RRB26C
+RRB26D
+RRB27A
+RRB27B
+RRB27C
+RRB27D
+RRB28B
+RRB28C
+RRB28D
+RRB29A
+RRB29B
+RRB29C
+RRB29D
+RRB2A
+RRB2B
+RRB2C
+RRB2D
+RRB30A
+RRB30B
+RRB30C
+RRB30D
+RRB31A
+RRB31B
+RRB31C
+RRB31D
+RRB32A
+RRB32B
+RRB32C
+RRB32D
+RRB3A
+RRB3B
+RRB3C
+RRB3D
+RRB4A
+RRB4B
+RRB4C
+RRB4D
+RRB5A
+RRB5B
+RRB5C
+RRB5D
+RRB6A
+RRB6B
+RRB6C
+RRB6D
+RRB7A
+RRB7B
+RRB7C
+RRB7D
+RRB8C
+RRB8D
+RRB9C
+RRB9D
+RRC10A
+RRC10B
+RRC10C
+RRC10D
+RRC11A
+RRC11B
+RRC11C
+RRC11D
+RRC12A
+RRC12B
+RRC12C
+RRC12D
+RRC13A
+RRC13B
+RRC13C
+RRC13D
+RRC14A
+RRC14B
+RRC14C
+RRC14D
+RRC15A
+RRC15B
+RRC15C
+RRC15D
+RRC16A
+RRC16B
+RRC16C
+RRC16D
+RRC17A
+RRC17B
+RRC17C
+RRC17D
+RRC18A
+RRC18B
+RRC18C
+RRC18D
+RRC19A
+RRC19B
+RRC19C
+RRC19D
+RRC1A
+RRC1B
+RRC1C
+RRC1D
+RRC20A
+RRC20B
+RRC20C
+RRC20D
+RRC21A
+RRC21B
+RRC21C
+RRC21D
+RRC22A
+RRC22B
+RRC22C
+RRC22D
+RRC23A
+RRC23B
+RRC23C
+RRC23D
+RRC24C
+RRC24D
+RRC25C
+RRC25D
+RRC26A
+RRC26B
+RRC26C
+RRC26D
+RRC27A
+RRC27B
+RRC27C
+RRC27D
+RRC28A
+RRC28B
+RRC28C
+RRC28D
+RRC29A
+RRC29B
+RRC29C
+RRC29D
+RRC2A
+RRC2B
+RRC2C
+RRC2D
+RRC30A
+RRC30B
+RRC30C
+RRC30D
+RRC31A
+RRC31B
+RRC31C
+RRC31D
+RRC32A
+RRC32B
+RRC32C
+RRC32D
+RRC3A
+RRC3B
+RRC3C
+RRC3D
+RRC4A
+RRC4B
+RRC4C
+RRC4D
+RRC5A
+RRC5B
+RRC5C
+RRC5D
+RRC6A
+RRC6B
+RRC6C
+RRC6D
+RRC7A
+RRC7B
+RRC7C
+RRC7D
+RRC8C
+RRC8D
+RRC9C
+RRC9D
+RRD10A
+RRD10B
+RRD10C
+RRD10D
+RRD11A
+RRD11B
+RRD11C
+RRD11D
+RRD12A
+RRD12B
+RRD12C
+RRD12D
+RRD13A
+RRD13B
+RRD13C
+RRD13D
+RRD14A
+RRD14B
+RRD14C
+RRD14D
+RRD15A
+RRD15B
+RRD15C
+RRD15D
+RRD16A
+RRD16B
+RRD16C
+RRD16D
+RRD17A
+RRD17B
+RRD17C
+RRD17D
+RRD18A
+RRD18B
+RRD18C
+RRD18D
+RRD19A
+RRD19B
+RRD19C
+RRD19D
+RRD1A
+RRD1B
+RRD1C
+RRD1D
+RRD20A
+RRD20B
+RRD20C
+RRD20D
+RRD21A
+RRD21B
+RRD21C
+RRD21D
+RRD22A
+RRD22B
+RRD22C
+RRD22D
+RRD23A
+RRD23B
+RRD23C
+RRD23D
+RRD24C
+RRD24D
+RRD25C
+RRD25D
+RRD26A
+RRD26B
+RRD26C
+RRD26D
+RRD27A
+RRD27B
+RRD27C
+RRD27D
+RRD28A
+RRD28B
+RRD28C
+RRD28D
+RRD29A
+RRD29B
+RRD29C
+RRD29D
+RRD2A
+RRD2C
+RRD2D
+RRD30A
+RRD30B
+RRD30C
+RRD30D
+RRD31A
+RRD31B
+RRD31C
+RRD31D
+RRD32A
+RRD32B
+RRD32C
+RRD32D
+RRD3A
+RRD3B
+RRD3C
+RRD3D
+RRD4A
+RRD4B
+RRD4C
+RRD4D
+RRD5A
+RRD5B
+RRD5C
+RRD5D
+RRD6A
+RRD6B
+RRD6C
+RRD6D
+RRD7A
+RRD7B
+RRD7C
+RRD7D
+RRD8C
+RRD8D
+RRD9C
+RRD9D
+RRE10A
+RRE10B
+RRE10C
+RRE10D
+RRE11A
+RRE11B
+RRE11C
+RRE11D
+RRE12A
+RRE12B
+RRE12C
+RRE12D
+RRE13A
+RRE13B
+RRE13C
+RRE13D
+RRE14A
+RRE14B
+RRE14D
+RRE15A
+RRE15B
+RRE15C
+RRE15D
+RRE16A
+RRE16C
+RRE16D
+RRE17A
+RRE17B
+RRE17C
+RRE17D
+RRE18A
+RRE18B
+RRE18C
+RRE18D
+RRE19A
+RRE19B
+RRE19C
+RRE19D
+RRE1A
+RRE1B
+RRE1C
+RRE1D
+RRE20A
+RRE20B
+RRE20C
+RRE20D
+RRE21C
+RRE21D
+RRE22C
+RRE22D
+RRE23A
+RRE23B
+RRE23C
+RRE23D
+RRE24A
+RRE24B
+RRE24C
+RRE24D
+RRE25A
+RRE25B
+RRE25C
+RRE25D
+RRE26A
+RRE26B
+RRE26C
+RRE26D
+RRE2A
+RRE2B
+RRE2C
+RRE2D
+RRE3A
+RRE3B
+RRE3C
+RRE3D
+RRE4A
+RRE4B
+RRE4C
+RRE4D
+RRE5C
+RRE5D
+RRE6C
+RRE6D
+RRE7A
+RRE7B
+RRE7C
+RRE7D
+RRE8A
+RRE8B
+RRE8C
+RRE8D
+RRE9A
+RRE9B
+RRE9C
+RRE9D`;
+const bkey=v=>String(v||'').replace(/\s+/g,'').toUpperCase(); // "L KIRIM" dan "LKIRIM" dianggap sama
+const bnorm=v=>String(v||'').replace(/\s+/g,' ').trim().toUpperCase();
+let BINS=[],BINMAP=new Map(); // BINMAP: kunci -> nama bin resmi
+const parseBins=t=>[...new Set(String(t||'').split(/[\r\n,;\t]+/).map(bnorm).filter(Boolean))];
+function setBins(list){BINS=list;BINMAP=new Map(list.map(b=>[bkey(b),b]));$('#binsum').textContent=nf(BINS.length)+' bin terdaftar. Hanya bin ini yang bisa di-scan.'}
+async function saveBins(list){await kvSet('bins',{list,date:fmt(Date.now())});setBins(list);bkDirty()}
 // ---------- data ----------
 let LOG=[];            // {id,b,ts,rack,carton,from,by}
 let POS=new Map(),RACKS=new Map(); // carton -> record terakhir ; rak -> jumlah karton
@@ -192,9 +800,10 @@ function renderMove(){
 function onScan(raw){
   const v=String(raw||'').replace(/\s+/g,' ').trim().toUpperCase();if(!v)return;
   if(!S.by.trim()){say('Isi nama pemindah dulu.','er');$('#by').focus();return}
-  if(!S.rack){S.rack=v;draft();renderMove();say('Rak '+v+' dipilih. Sekarang scan karton.','ok');return}
-  if(v===S.rack){say('Itu barcode rak yang sedang dipilih, bukan karton.','wr');return}
-  if(RACKS.has(v)){say(v+' adalah kode rak. Tekan "Ganti rak" kalau mau pindah rak.','er');return}
+  if(!S.rack){const n=BINMAP.get(bkey(v));if(!n){say('Bin "'+v+'" tidak ada di master bin. Scan ulang barcode rak yang benar.','er');return}
+    S.rack=n;draft();renderMove();say('Rak '+n+' dipilih. Sekarang scan karton.','ok');return}
+  if(bkey(v)===bkey(S.rack)){say('Itu barcode rak yang sedang dipilih, bukan karton.','wr');return}
+  if(BINMAP.has(bkey(v))){say(v+' adalah kode bin/rak. Tekan "Ganti rak" kalau mau pindah rak.','er');return}
   const p=POS.get(v),idx=S.items.findIndex(i=>i.c===v);
   if(idx>=0)S.items.splice(idx,1); // di-scan ulang: scan yang terakhir yang dipakai (satu karton hanya satu baris)
   S.items.push({c:v,from:p?p.rack:''});draft();renderMove();
@@ -334,6 +943,21 @@ async function makeXlsx(sheets){
 }
 
 
+// ---------- master bin: tambah / ganti ----------
+$('#binadd').onclick=async()=>{
+  const add=parseBins($('#bint').value);if(!add.length){$('#binmsg').textContent='Tempel daftar bin dulu (satu per baris).';return}
+  try{const have=new Set(BINS.map(bkey)),baru=add.filter(b=>!have.has(bkey(b)));
+    await saveBins(BINS.concat(baru));$('#binmsg').textContent=nf(baru.length)+' bin baru ditambahkan, '+nf(add.length-baru.length)+' sudah ada. Total '+nf(BINS.length)+' bin.';$('#bint').value=''}
+  catch(e){$('#binmsg').textContent='Gagal menyimpan: '+e.message}
+};
+$('#binrep').onclick=async()=>{
+  const nw=parseBins($('#bint').value);if(!nw.length){$('#binmsg').textContent='Daftar kosong. Tempel daftar bin yang baru dulu.';return}
+  const keys=new Set(nw.map(bkey)),hilang=[...POS.values()].filter(r=>!keys.has(bkey(r.rack))).length;
+  if(!confirm('Ganti seluruh master bin dengan '+nf(nw.length)+' bin ini?'+(hilang?'\n'+nf(hilang)+' karton tercatat di bin yang tidak ada di daftar baru (catatannya tetap tersimpan).':'')))return;
+  try{await saveBins(nw);$('#binmsg').textContent='Master bin diganti: '+nf(BINS.length)+' bin.';$('#bint').value=''}catch(e){$('#binmsg').textContent='Gagal menyimpan: '+e.message}
+};
+$('#binshow').onclick=()=>{$('#bint').value=BINS.join('\n');$('#binmsg').textContent='Daftar sekarang ditampilkan. Edit lalu tekan "Ganti seluruh master", atau kosongkan dan tempel bin baru lalu "Tambahkan".'};
+
 // ---------- Excel ----------
 $('#xls').onclick=async()=>{
   try{
@@ -358,7 +982,7 @@ $('#bkd').onclick=async()=>{
   try{
     if(!LOG.length){st('Belum ada data untuk dicadangkan.');return}
     st('Menyusun file cadangan...');await tick();const t=nowTs();
-    let blob=new Blob([JSON.stringify({app:'rakgudang',v:1,dibuat:t.txt,log:LOG})],{type:'application/json'}),ext='json';
+    let blob=new Blob([JSON.stringify({app:'rakgudang',v:2,dibuat:t.txt,log:LOG,bins:BINS})],{type:'application/json'}),ext='json';
     if(typeof CompressionStream!=='undefined'){blob=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();ext='json.gz'}
     save(blob,'cadangan_rak_'+t.fn+'.'+ext);ls.set('bk_last',t.txt);ls.set('bk_dirty','0');bkShow();
     st('Cadangan diunduh ('+nf(LOG.length)+' catatan, '+(blob.size/1048576).toFixed(2)+' MB). Simpan di tempat aman.');
@@ -375,18 +999,25 @@ $('#fb').onchange=async e=>{
     const d=JSON.parse(txt);if(!d||d.app!=='rakgudang'||!Array.isArray(d.log)){st('File "'+f.name+'" bukan cadangan Update Rak Packing.');return}
     const have=new Set(LOG.map(r=>r.id));let add=0;const next=LOG.slice();
     for(const r of d.log)if(r&&r.id&&!have.has(r.id)&&r.carton&&r.rack){next.push({id:r.id,b:r.b||r.id,ts:+r.ts||0,rack:r.rack,carton:r.carton,from:r.from||'',by:r.by||''});have.add(r.id);add++}
-    await kvSet('log',next);LOG=next;rebuild();bkDirty();renderPos();renderHist();renderMove();
-    st('Cadangan dipulihkan: '+nf(add)+' catatan ditambahkan, '+nf(LOG.length-add)+' catatan yang sudah ada tetap.');
+    await kvSet('log',next);LOG=next;rebuild();
+    let nb=0;if(Array.isArray(d.bins)){const have=new Set(BINS.map(bkey)),baru=parseBins(d.bins.join('\n')).filter(b=>!have.has(bkey(b)));nb=baru.length;if(nb)await saveBins(BINS.concat(baru))}
+    bkDirty();renderPos();renderHist();renderMove();
+    st('Cadangan dipulihkan: '+nf(add)+' catatan ditambahkan, '+nf(LOG.length-add)+' catatan yang sudah ada tetap'+(nb?'; '+nf(nb)+' bin baru ditambahkan ke master':'')+'.');
   }catch(err){st('Gagal memulihkan: '+err.message)}
 };
 
 // ---------- mulai ----------
-const VERSI_APP='19 Des 2026 (scan ulang pakai yang terakhir, kamera semua HP)';$('#ver').textContent='Versi '+VERSI_APP;
+const VERSI_APP='19 Des 2026 (master bin)';$('#ver').textContent='Versi '+VERSI_APP;
 $('#rl').onclick=()=>location.reload();
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').then(r=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='update')$('#upd').classList.remove('hid')})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 addEventListener('unhandledrejection',e=>st('Gagal: '+((e.reason&&e.reason.message)||e.reason)));
-(async()=>{const d=await kvGet('log');if(Array.isArray(d))LOG=d;rebuild();renderMove();bkShow();$('#scan').focus()})();
+(async()=>{
+  const d=await kvGet('log');if(Array.isArray(d))LOG=d;rebuild();
+  let b=await kvGet('bins');
+  if(!b||!Array.isArray(b.list)||!b.list.length){try{await kvSet('bins',{list:parseBins(DEF_BINS),date:fmt(Date.now())})}catch(e){}b={list:parseBins(DEF_BINS)}}
+  setBins(b.list);renderMove();bkShow();$('#scan').focus();
+})();
 </script>
 <script>for(let i=0;i<24;i++){const t=document.createElement('i');t.className='star';t.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;animation-delay:'+(Math.random()*4).toFixed(2)+'s;animation-duration:'+(3+Math.random()*3).toFixed(2)+'s';document.querySelector('.bg').appendChild(t)}</script>
 </body>
